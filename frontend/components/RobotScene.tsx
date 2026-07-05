@@ -75,7 +75,7 @@ export const FLOOR2_Y = -6.0; // altura de la "planta inferior" (Impact + Contac
 export type RoomKey = "services" | "portfolio" | "impact" | "contact";
 const ROOMS: Record<RoomKey, { rx: number; ry: number; cam: THREE.Vector3; tgt: THREE.Vector3; turn: boolean; dir: number }> = {
   services: { rx: 8.5, ry: 0, cam: V(7.8, 0.9, 6.2), tgt: V(7.15, 0.5, 0.2), turn: true, dir: 1 }, // sala a la derecha
-  portfolio: { rx: -8.5, ry: 0, cam: V(-6.3, 1.5, 7.6), tgt: V(-8.7, 1.2, -0.5), turn: true, dir: -1 }, // galería en la mitad izquierda; panel a la derecha
+  portfolio: { rx: -8.6, ry: 0, cam: V(-6.2, 1.75, 6.6), tgt: V(-9.0, 1.2, -3.0), turn: true, dir: -1 }, // dentro de la sala galería, mirando la pared
   impact: { rx: -7, ry: FLOOR2_Y, cam: V(-7.7, 0.9 + FLOOR2_Y, 6.2), tgt: V(-8.35, 0.5 + FLOOR2_Y, 0.2), turn: false, dir: -1 }, // planta inferior izq.
   contact: { rx: 7, ry: FLOOR2_Y, cam: V(6.3, 0.9 + FLOOR2_Y, 6.2), tgt: V(5.65, 0.5 + FLOOR2_Y, 0.2), turn: false, dir: 1 }, // planta inferior dcha.
 };
@@ -392,29 +392,64 @@ function ArtFrame({ url, position, kind }: { url: string; position: [number, num
   );
 }
 
-// Gallery: la pared de cuadros de la sala "portfolio" (hasta 6 piezas).
+// Gallery: una SALA de galería propia y cerrada (suelo pulido, paredes, techo
+// con focos, luz fría de museo) con los proyectos colgados como cuadros. Al ser
+// una estancia distinta, cuando el robot viaja aquí se lee como "otra habitación".
 function Gallery({ x, pieces }: { x: number; pieces: GalleryPiece[] }) {
   const list = pieces.slice(0, 6);
+  const WALL = "#23272f";
   return (
     <group position={[x, 0, 0]}>
-      {/* riel de luz superior */}
-      <mesh position={[0, 3.0, -3.22]}>
-        <boxGeometry args={[3.9, 0.06, 0.05]} />
-        <meshStandardMaterial color={CYAN} emissive={CYAN} emissiveIntensity={2} toneMapped={false} />
+      {/* ---- Enclosure (habitación) ---- */}
+      {/* suelo pulido */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.79, -0.4]} receiveShadow>
+        <planeGeometry args={[7.4, 6.5]} />
+        <meshStandardMaterial color="#15171c" roughness={0.2} metalness={0.5} />
       </mesh>
+      {/* pared del fondo (donde cuelgan los cuadros) */}
+      <mesh position={[0, 1.7, -3.15]} receiveShadow>
+        <planeGeometry args={[7.4, 6.4]} />
+        <meshStandardMaterial color={WALL} roughness={0.95} />
+      </mesh>
+      {/* pared lateral izquierda (la derecha se deja abierta: por ahí entra el
+          robot y mira la cámara, así no atraviesa ninguna pared al viajar) */}
+      <mesh position={[-3.65, 1.7, -0.7]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <planeGeometry args={[5.5, 6.4]} />
+        <meshStandardMaterial color="#1b1e25" roughness={0.95} />
+      </mesh>
+      {/* techo + riel de focos */}
+      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 3.5, -0.7]}>
+        <planeGeometry args={[7.4, 5.5]} />
+        <meshStandardMaterial color="#101216" roughness={1} />
+      </mesh>
+      <mesh position={[0, 3.42, -1.6]}>
+        <boxGeometry args={[5, 0.08, 0.12]} />
+        <meshStandardMaterial color="#0a0c10" metalness={0.6} roughness={0.4} />
+      </mesh>
+      {/* zócalo de neón bajo la pared */}
+      <mesh position={[0, -0.72, -3.05]}>
+        <boxGeometry args={[7, 0.05, 0.04]} />
+        <meshStandardMaterial color={CYAN} emissive={CYAN} emissiveIntensity={1.6} toneMapped={false} />
+      </mesh>
+
+      {/* ---- Cuadros ---- */}
       {list.map((p, i) => {
         const col = i % 2;
         const row = Math.floor(i / 2);
-        const px = (col - 0.5) * 1.85;
-        const py = 2.05 - row * 1.35;
-        return <ArtFrame key={p.id} url={p.imageUrl} kind={p.kind} position={[px, py, -3.18]} />;
+        const px = (col - 0.5) * 1.95;
+        const py = 2.0 - row * 1.35;
+        return <ArtFrame key={p.id} url={p.imageUrl} kind={p.kind} position={[px, py, -3.0]} />;
       })}
-      {/* pedestal de galería */}
-      <mesh position={[0, -0.55, 0.5]} castShadow receiveShadow>
-        <boxGeometry args={[1.6, 0.35, 0.5]} />
-        <meshStandardMaterial color="#20262f" roughness={0.6} metalness={0.2} />
+
+      {/* pedestal central */}
+      <mesh position={[0, -0.5, 0.7]} castShadow receiveShadow>
+        <boxGeometry args={[1.4, 0.45, 0.5]} />
+        <meshStandardMaterial color="#20262f" roughness={0.5} metalness={0.3} />
       </mesh>
-      <pointLight position={[0, 1.4, 1.2]} intensity={7} distance={11} color="#fff0d0" />
+
+      {/* iluminación de museo: focos fríos desde el techo hacia la pared */}
+      <spotLight position={[0, 3.2, 1.2]} angle={0.8} penumbra={0.6} intensity={40} distance={9} color="#eaf4ff" />
+      <pointLight position={[0, 1.6, 2.2]} intensity={6} distance={8} color="#cfe6ff" />
     </group>
   );
 }
