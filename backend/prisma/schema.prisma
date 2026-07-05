@@ -205,3 +205,35 @@ model ImpactStat {
   totalDonated  Float    @default(0)
   updatedAt     DateTime @updatedAt
 }
+
+// Portfolio piece: a project/work we showcase.
+model PortfolioItem {
+  id          String   @id @default(cuid())
+  title       String
+  imageUrl    String
+  link        String?
+  description String   @db.Text
+  order       Int      @default(0)
+  published   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([published])
+  @@index([order])
+}
+
+// Automation we showcase, illustrated with an image or a video.
+model Automation {
+  id          String   @id @default(cuid())
+  title       String
+  mediaUrl    String
+  mediaType   String   @default("image") // "image" | "video"
+  description String   @db.Text
+  order       Int      @default(0)
+  published   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([published])
+  @@index([order])
+}
