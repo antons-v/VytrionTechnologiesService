@@ -41,9 +41,10 @@ export function PortfolioRoomOverlay({
         <ArrowLeft className="h-4 w-4" /> {es ? "Volver" : "Back"}
       </button>
 
-      {/* Filtro por tipo de servicio (arriba, centrado) */}
-      <div className="absolute inset-x-0 top-24 flex justify-center px-4">
-        <div className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.06] p-1 backdrop-blur-md">
+      {/* Filtro por tipo de servicio (arriba, centrado). El contenedor NO captura
+          eventos (si no, tapa el botón Back que está a la misma altura); solo la píldora. */}
+      <div className="pointer-events-none absolute inset-x-0 top-24 flex justify-center px-4">
+        <div className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.06] p-1 backdrop-blur-md">
           {filters.map((f) => (
             <button
               key={f.key}

@@ -786,9 +786,14 @@ function Robot({ paused, progress, pointer, fromRoom, toRoom, blend }: { paused:
     // no según el scroll: así también sigue el puntero dentro de las salas y en las
     // páginas deep-link (/services, /impact…), donde el robot te mira de frente.
     if (head.current) {
+      // En la sala portfolio el robot mira hacia ARRIBA a la pantalla gigante
+      // (no la postura "trabajando" cabizbaja ni el seguimiento del ratón).
+      const inPortfolio = fr === "portfolio" || to === "portfolio";
       const workTilt = 0.16 * (1 - turnEff);
-      head.current.rotation.y = THREE.MathUtils.lerp(head.current.rotation.y, px * 0.5 * turnEff, 0.1);
-      head.current.rotation.x = THREE.MathUtils.lerp(head.current.rotation.x, -py * 0.3 * turnEff + workTilt, 0.1);
+      const targetY = inPortfolio ? 0 : px * 0.5 * turnEff;
+      const targetX = inPortfolio ? -0.16 : -py * 0.3 * turnEff + workTilt;
+      head.current.rotation.y = THREE.MathUtils.lerp(head.current.rotation.y, targetY, 0.1);
+      head.current.rotation.x = THREE.MathUtils.lerp(head.current.rotation.x, targetX, 0.1);
     }
     const pupilShift = (m: THREE.Mesh | null) => {
       if (!m) return;
