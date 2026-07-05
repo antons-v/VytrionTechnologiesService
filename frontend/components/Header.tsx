@@ -19,7 +19,7 @@ const NAV = [
 
 // Which nav targets are "in-scene" rooms on the home (handled by the 3D tour).
 // Anything else (e.g. /portfolio) is a normal page → let the <Link> navigate.
-const IN_SCENE = new Set(["/", "/impact", "/contact"]);
+const IN_SCENE = new Set(["/", "/portfolio", "/impact", "/contact"]);
 
 export function Header() {
   const { lang } = useTranslation();
@@ -32,10 +32,10 @@ export function Header() {
   // other page the handler is absent → the <Link> navigates normally.
   const onNav = (href: string) => (e: React.MouseEvent) => {
     setOpen(false);
-    const fn = (window as unknown as { __vytrionGoRoom?: (k: "impact" | "contact" | null) => void }).__vytrionGoRoom;
+    const fn = (window as unknown as { __vytrionGoRoom?: (k: "portfolio" | "impact" | "contact" | null) => void }).__vytrionGoRoom;
     if (!fn || !IN_SCENE.has(href)) return; // no handler, or a normal page → navigate
     e.preventDefault();
-    fn(href === "/impact" ? "impact" : href === "/contact" ? "contact" : null);
+    fn(href === "/portfolio" ? "portfolio" : href === "/impact" ? "impact" : href === "/contact" ? "contact" : null);
   };
 
   return (

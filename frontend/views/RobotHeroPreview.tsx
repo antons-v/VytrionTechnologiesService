@@ -9,17 +9,19 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
-import { ArrowRight, ArrowLeft, Globe, Bot, Mail, Gauge, ShoppingCart, Search, Rocket, Workflow, Plug, LineChart, TrendingUp, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, ArrowLeft, Globe, Bot, Mail, Gauge, ShoppingCart, Search, Rocket, Workflow, Plug, LineChart, TrendingUp, Briefcase, type LucideIcon } from "lucide-react";
 import { useTranslation } from "@/context/LanguageContext";
-import type { RoomKey } from "@/components/RobotScene";
+import type { RoomKey, GalleryPiece } from "@/components/RobotScene";
 import { ImpactRoomOverlay } from "@/components/ImpactRoomOverlay";
 import { ContactRoomOverlay } from "@/components/ContactRoomOverlay";
+import { PortfolioRoomOverlay } from "@/components/PortfolioRoomOverlay";
+import { portfolioAPI, automationsAPI, type PortfolioItem, type AutomationItem } from "@/lib/api";
 
 const RobotScene = dynamic(() => import("@/components/RobotScene"), { ssr: false, loading: () => <div className="h-full w-full" /> });
 
-type OverlayKey = "web" | "ai" | "impact" | "contact";
-const overlayRoom: Record<OverlayKey, RoomKey> = { web: "services", ai: "services", impact: "impact", contact: "contact" };
+type OverlayKey = "web" | "ai" | "portfolio" | "impact" | "contact";
+const overlayRoom: Record<OverlayKey, RoomKey> = { web: "services", ai: "services", portfolio: "portfolio", impact: "impact", contact: "contact" };
 
 const SERVICES: { key: "web" | "ai"; icon: LucideIcon; es: { title: string; tagline: string }; en: { title: string; tagline: string } }[] = [
   { key: "web", icon: Globe, es: { title: "Desarrollo Web", tagline: "Sitios y tiendas rápidas, medibles y hechas para vender." }, en: { title: "Web Development", tagline: "Fast, measurable sites and stores built to sell." } },
@@ -97,9 +99,31 @@ export default function RobotHeroPreview({ initialRoom }: { initialRoom?: Overla
   const ov: Record<OverlayKey, React.RefObject<HTMLDivElement | null>> = {
     web: useRef<HTMLDivElement>(null),
     ai: useRef<HTMLDivElement>(null),
+    portfolio: useRef<HTMLDivElement>(null),
     impact: useRef<HTMLDivElement>(null),
     contact: useRef<HTMLDivElement>(null),
   };
+
+  // Portfolio data: projects + automations. Feeds both the 3D gallery wall
+  // (as framed pieces) and the text panel overlay.
+  const [projects, setProjects] = useState<PortfolioItem[]>([]);
+  const [automations, setAutomations] = useState<AutomationItem[]>([]);
+  useEffect(() => {
+    let alive = true;
+    Promise.allSettled([portfolioAPI.getAll(), automationsAPI.getAll()]).then(([p, a]) => {
+      if (!alive) return;
+      if (p.status === "fulfilled") setProjects(p.value.items);
+      if (a.status === "fulfilled") setAutomations(a.value.items);
+    });
+    return () => { alive = false; };
+  }, []);
+  const pieces: GalleryPiece[] = useMemo(
+    () => [
+      ...projects.map((p) => ({ id: p.id, title: p.title, imageUrl: p.imageUrl, kind: "project" as const })),
+      ...automations.map((a) => ({ id: a.id, title: a.title, imageUrl: a.mediaUrl, kind: "automation" as const })),
+    ],
+    [projects, automations]
+  );
 
   // Continuous travel from wherever the bot currently is → the target (a room,
   // or null = back to the hub/tour). Always animates from A to B.
@@ -249,7 +273,7 @@ export default function RobotHeroPreview({ initialRoom }: { initialRoom?: Overla
         <div className="sticky top-0 h-screen overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(120%_120%_at_50%_10%,#0b2036_0%,#060b16_55%,#03060d_100%)]" />
           <div className="absolute inset-0">
-            <RobotScene progress={progress} fromRoom={fromRoom} toRoom={toRoom} blend={blend} />
+            <RobotScene progress={progress} pieces={pieces} fromRoom={fromRoom} toRoom={toRoom} blend={blend} />
           </div>
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-950/25 to-transparent" />
 
@@ -325,6 +349,7 @@ export default function RobotHeroPreview({ initialRoom }: { initialRoom?: Overla
           {/* ROOM OVERLAYS */}
           <div ref={ov.web} className={roomWrap} style={{ opacity: 0, pointerEvents: "none" }}>{serviceInner("web")}</div>
           <div ref={ov.ai} className={roomWrap} style={{ opacity: 0, pointerEvents: "none" }}>{serviceInner("ai")}</div>
+          <div ref={ov.portfolio} className={roomWrap} style={{ opacity: 0, pointerEvents: "none" }}><PortfolioRoomOverlay onBack={closeRoom} es={es} projects={projects} automations={automations} /></div>
           <div ref={ov.impact} className={roomWrap} style={{ opacity: 0, pointerEvents: "none" }}><ImpactRoomOverlay onBack={closeRoom} es={es} /></div>
           <div ref={ov.contact} className={roomWrap} style={{ opacity: 0, pointerEvents: "none" }}><ContactRoomOverlay onBack={closeRoom} es={es} /></div>
 

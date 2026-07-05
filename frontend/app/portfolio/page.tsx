@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PortfolioPage } from "@/pages/PortfolioPage";
+import RobotHeroPreview from "@/pages/RobotHeroPreview";
 
 export const metadata: Metadata = {
   title: "Portfolio",
@@ -14,5 +14,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <PortfolioPage />;
+  return <RobotHeroPreview initialRoom="portfolio" />;
 }

@@ -72,13 +72,17 @@ const WAYPOINTS = [
 //          false → DESCIENDE mirando a cámara (tipo ascensor).
 //   dir  = sentido del giro del guía: +1 derecha, −1 izquierda.
 export const FLOOR2_Y = -6.0; // altura de la "planta inferior" (Impact + Contact)
-export type RoomKey = "services" | "impact" | "contact";
+export type RoomKey = "services" | "portfolio" | "impact" | "contact";
 const ROOMS: Record<RoomKey, { rx: number; ry: number; cam: THREE.Vector3; tgt: THREE.Vector3; turn: boolean; dir: number }> = {
   services: { rx: 8.5, ry: 0, cam: V(7.8, 0.9, 6.2), tgt: V(7.15, 0.5, 0.2), turn: true, dir: 1 }, // sala a la derecha
+  portfolio: { rx: -8.5, ry: 0, cam: V(-6.3, 1.5, 7.6), tgt: V(-8.7, 1.2, -0.5), turn: true, dir: -1 }, // galería en la mitad izquierda; panel a la derecha
   impact: { rx: -7, ry: FLOOR2_Y, cam: V(-7.7, 0.9 + FLOOR2_Y, 6.2), tgt: V(-8.35, 0.5 + FLOOR2_Y, 0.2), turn: false, dir: -1 }, // planta inferior izq.
   contact: { rx: 7, ry: FLOOR2_Y, cam: V(6.3, 0.9 + FLOOR2_Y, 6.2), tgt: V(5.65, 0.5 + FLOOR2_Y, 0.2), turn: false, dir: 1 }, // planta inferior dcha.
 };
 const ROOM2_X = ROOMS.services.rx; // lo usa el componente Workstation (mesa de monitores)
+
+// Datos del portafolio que se pintan como cuadros en la pared de la galería.
+export type GalleryPiece = { id: string; title: string; imageUrl: string; kind: "project" | "automation" };
 
 function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(false);
@@ -339,9 +343,85 @@ function Workstation({ x }: { x: number }) {
   );
 }
 
-// Room: TODA la decoración fija (suelos, paredes, muebles, las 3 salas).
+// ArtFrame: un cuadro colgado con la imagen de un proyecto. La textura se carga
+// de una URL externa (con crossOrigin para CORS); si falla, queda un panel de
+// color. No usa Suspense — el RenderTicker repinta y la imagen aparece al cargar.
+function ArtFrame({ url, position, kind }: { url: string; position: [number, number, number]; kind: "project" | "automation" }) {
+  const [tex, setTex] = useState<THREE.Texture | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const loader = new THREE.TextureLoader();
+    loader.setCrossOrigin("anonymous");
+    loader.load(
+      url,
+      (t) => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        if (alive) setTex(t);
+      },
+      undefined,
+      () => {}
+    );
+    return () => {
+      alive = false;
+    };
+  }, [url]);
+  const w = 1.5;
+  const h = 1.0;
+  return (
+    <group position={position}>
+      <mesh castShadow>
+        <planeGeometry args={[w + 0.12, h + 0.12]} />
+        <meshStandardMaterial color="#0b0f18" metalness={0.4} roughness={0.5} />
+      </mesh>
+      <mesh position={[0, 0, 0.02]}>
+        <planeGeometry args={[w, h]} />
+        {tex ? (
+          <meshBasicMaterial map={tex} toneMapped={false} />
+        ) : (
+          <meshStandardMaterial color={kind === "automation" ? "#132033" : "#1a2130"} />
+        )}
+      </mesh>
+      {kind === "automation" && (
+        <mesh position={[0, 0, 0.03]} rotation={[0, 0, -Math.PI / 2]}>
+          <circleGeometry args={[0.13, 3]} />
+          <meshBasicMaterial color={CYAN} toneMapped={false} />
+        </mesh>
+      )}
+      <pointLight position={[0, 0.1, 0.6]} intensity={1.1} distance={2.4} color="#fff2dc" />
+    </group>
+  );
+}
+
+// Gallery: la pared de cuadros de la sala "portfolio" (hasta 6 piezas).
+function Gallery({ x, pieces }: { x: number; pieces: GalleryPiece[] }) {
+  const list = pieces.slice(0, 6);
+  return (
+    <group position={[x, 0, 0]}>
+      {/* riel de luz superior */}
+      <mesh position={[0, 3.0, -3.22]}>
+        <boxGeometry args={[3.9, 0.06, 0.05]} />
+        <meshStandardMaterial color={CYAN} emissive={CYAN} emissiveIntensity={2} toneMapped={false} />
+      </mesh>
+      {list.map((p, i) => {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const px = (col - 0.5) * 1.85;
+        const py = 2.05 - row * 1.35;
+        return <ArtFrame key={p.id} url={p.imageUrl} kind={p.kind} position={[px, py, -3.18]} />;
+      })}
+      {/* pedestal de galería */}
+      <mesh position={[0, -0.55, 0.5]} castShadow receiveShadow>
+        <boxGeometry args={[1.6, 0.35, 0.5]} />
+        <meshStandardMaterial color="#20262f" roughness={0.6} metalness={0.2} />
+      </mesh>
+      <pointLight position={[0, 1.4, 1.2]} intensity={7} distance={11} color="#fff0d0" />
+    </group>
+  );
+}
+
+// Room: TODA la decoración fija (suelos, paredes, muebles, las 4 salas).
 // <group> agrupa meshes: mover/rotar el group mueve todo lo de dentro a la vez.
-function Room() {
+function Room({ pieces }: { pieces: GalleryPiece[] }) {
   const floorTex = useFloorTexture();
   return (
     <group>
@@ -468,6 +548,9 @@ function Room() {
       {/* ---- Rooms the robot travels to ---- */}
       {/* Services: monitor workstation (right, same floor) */}
       <Workstation x={ROOMS.services.rx} />
+
+      {/* Portfolio: gallery wall (left, same floor) */}
+      <Gallery x={ROOMS.portfolio.rx} pieces={pieces} />
 
       {/* ===== Lower floor (Impact + Contact) ===== */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.8 + FLOOR2_Y, 0]} receiveShadow>
@@ -799,7 +882,7 @@ function RenderTicker({ active }: { active: boolean }) {
 }
 
 // --------------------------------------------------------------------- Scene
-export default function RobotScene({ progress, fromRoom, toRoom, blend }: { progress?: RefObject<number> } & Travel) {
+export default function RobotScene({ progress, pieces = [], fromRoom, toRoom, blend }: { progress?: RefObject<number>; pieces?: GalleryPiece[] } & Travel) {
   const reduced = usePrefersReducedMotion();
   // Puntero normalizado (−1..1, y hacia arriba) leído a nivel de window, para que
   // el robot siga el ratón aunque los overlays de las secciones tapen el canvas.
@@ -879,7 +962,7 @@ export default function RobotScene({ progress, fromRoom, toRoom, blend }: { prog
         <Lightformer intensity={0.8} color="#ffffff" position={[0, 5, -3]} scale={[8, 3, 1]} />
       </Environment>
 
-      <Room />
+      <Room pieces={pieces} />
       <Robot paused={reduced} progress={progress} pointer={pointer} fromRoom={fromRoom} toRoom={toRoom} blend={blend} />
     </Canvas>
     </div>
