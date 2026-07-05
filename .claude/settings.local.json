@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__ide__getDiagnostics",
+      "Skill(claude-api)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(npm run *)",
+      "Bash(Remove-Item -Recurse -Force \"C:\\\\Users\\\\danto\\\\OneDrive\\\\Documentos\\\\vytrion technologies\\\\NEXT-Js-E-Commerence-Victor-main\\\\NEXT-Js-E-Commerence-Victor-main\\\\backend\\\\lib\\\\supplier\" -ErrorAction SilentlyContinue)",
+      "Bash(Remove-Item -Recurse -Force \"C:\\\\Users\\\\danto\\\\OneDrive\\\\Documentos\\\\vytrion technologies\\\\NEXT-Js-E-Commerence-Victor-main\\\\NEXT-Js-E-Commerence-Victor-main\\\\backend\\\\app\\\\api\\\\supplier\" -ErrorAction SilentlyContinue)",
+      "Bash(Remove-Item -Recurse -Force \"C:\\\\Users\\\\danto\\\\OneDrive\\\\Documentos\\\\vytrion technologies\\\\NEXT-Js-E-Commerence-Victor-main\\\\NEXT-Js-E-Commerence-Victor-main\\\\backend\\\\app\\\\api\\\\webhooks\\\\supplier\" -ErrorAction SilentlyContinue)",
+      "Bash(Remove-Item -Force \"C:\\\\Users\\\\danto\\\\OneDrive\\\\Documentos\\\\vytrion technologies\\\\NEXT-Js-E-Commerence-Victor-main\\\\NEXT-Js-E-Commerence-Victor-main\\\\frontend\\\\pages\\\\admin\\\\AdminSuppliersPage.tsx\" -ErrorAction SilentlyContinue)",
+      "Bash(Remove-Item -Force \"C:\\\\Users\\\\danto\\\\OneDrive\\\\Documentos\\\\vytrion technologies\\\\NEXT-Js-E-Commerence-Victor-main\\\\NEXT-Js-E-Commerence-Victor-main\\\\frontend\\\\pages\\\\admin\\\\AdminSupplierDetailPage.tsx\" -ErrorAction SilentlyContinue)"
+    ]
+  }
+}

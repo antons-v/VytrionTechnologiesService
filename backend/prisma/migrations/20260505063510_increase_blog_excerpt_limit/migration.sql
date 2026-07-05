@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Blog" ALTER COLUMN "excerpt" SET DATA TYPE VARCHAR(2000);

@@ -1,0 +1,1124 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                    String        @id @default(cuid())
+  firstName             String
+  lastName              String
+  email                 String?       @unique @db.VarChar(255)
+  phone                 String?       @unique @db.VarChar(20)
+  passwordHash          String
+  profilePicture        String?
+  isAdmin               Boolean       @default(false)
+  marketingOptIn        Boolean       @default(false)
+  // Preferred language for transactional emails ("en" | "es"), captured at
+  // registration from the site language.
+  language              String        @default("en") @db.VarChar(5)
+  // Public rankings (loyalty + promoters): the user must opt in to appear, and
+  // may show an alias instead of their real first name.
+  leaderboardOptIn      Boolean       @default(false)
+  leaderboardAlias      String?       @db.VarChar(40)
+  // Customer referral programme: each user gets a unique share code; new users
+  // can sign up with someone's code (referredById). The welcome bonus is granted
+  // once, on the referred user's first paid order (referralRewarded).
+  referralCode          String?       @unique
+  referredById          String?
+  referralRewarded      Boolean       @default(false)
+  // Gamification: unlocked achievements/badges.
+  achievements          UserAchievement[]
+  termsAccepted         Boolean
+  walletBalance         Decimal       @default(0.0)
+  resetToken            String?
+
+  resetTokenExpiry      DateTime?
+  // We'll move refresh tokens to a separate model for better security/rotation
+  refreshTokens         RefreshToken[]
+  // Advanced security fields
+  passwordResetToken    String?
+  passwordResetExpires  DateTime?
+  // Email verification (proof of ownership before the account can be used)
+  emailVerified            Boolean   @default(false)
+  emailVerificationToken   String?
+  emailVerificationExpires DateTime?
+  emailChangeToken      String?
+  emailChangeExpires    DateTime?
+  pendingEmail          String?
+  twoFactorCode         String?
+  twoFactorExpires      DateTime?
+  twoFactorEnabled      Boolean       @default(false)
+  backupCodes           String[]      // Hashed recovery codes
+  securityScore         Int           @default(0)
+  tokenVersion          Int           @default(0)
+  orders                Order[]
+  sessions              UserSession[]
+  reviews               Review[]
+  couponRedemptions     CouponRedemption[]
+  userMessages          UserMessage[]
+  subscriptions         Subscription[]
+  // Loyalty programme: current spendable points balance + ledger of movements.
+  loyaltyPoints         Int           @default(0)
+  loyaltyTransactions   LoyaltyTransaction[]
+  // Raffle: weighted entries earned by reviewing purchases + raffles won.
+  raffleEntries         RaffleEntry[]
+  raffleWins            Raffle[]      @relation("RaffleWinner")
+  // Promoter programme: a user's pending/approved application to become a promoter.
+  promoterApplication   PromoterApplication?
+  stripeCustomerId      String?
+  passwordChangedAt     DateTime?
+  loginLockUntil        DateTime?
+  failedLoginCount      Int           @default(0)
+  securityFlag          Boolean       @default(false)
+  securityLogs          SecurityLog[] @relation("UserLogs")
+  adminSecurityLogs     SecurityLog[] @relation("AdminLogs")
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  @@index([email])
+  @@index([phone])
+  @@index([referredById])
+}
+
+// Gamification: a badge/achievement a user has unlocked. One row per (user, code).
+model UserAchievement {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  code      String   // e.g. FIRST_PURCHASE, FIVE_REVIEWS, REACH_GOLD, REFERRER
+  createdAt DateTime @default(now())
+
+  @@unique([userId, code])
+  @@index([userId])
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique // Hashed token
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jti       String   @unique // Unique identifier inside JWT
+  sessionId String?
+  session   UserSession? @relation(fields: [sessionId], references: [id])
+  revoked   Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([jti])
+  @@index([expiresAt])
+}
+
+model UserSession {
+  id            String         @id @default(cuid())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id])
+  ip            String?
+  userAgent     String?
+  city          String?
+  country       String?
+  createdAt     DateTime       @default(now())
+  lastSeen      DateTime
+  revoked       Boolean        @default(false)
+  refreshTokens RefreshToken[]
+
+  @@index([userId])
+}
+
+
+model Category {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  nameEs    String?    // Spanish translation (auto/manual); falls back to name
+  createdAt DateTime   @default(now())
+  products  Product[]
+
+  // Self-relation for unlimited-depth category tree (parent → children).
+  parentId  String?
+  parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children  Category[] @relation("CategoryTree")
+
+  // Home page "Our <category>" rows: when showOnHome is true the category is
+  // rendered as an automatic product row on the home page, ordered by homePosition.
+  showOnHome   Boolean @default(false)
+  homePosition Int     @default(0)
+
+  @@index([name])
+  @@index([parentId])
+  @@index([showOnHome, homePosition])
+}
+
+// Home page promotional posters/banners shown in an adaptive strip between
+// sections. 0–3 active posters render side by side; each links somewhere on click.
+model Poster {
+  id         String   @id @default(cuid())
+  imageUrl   String   @db.Text     // EN/default image — data URL (base64) or remote URL
+  imageUrlEs String?  @db.Text     // optional ES image; falls back to imageUrl when empty
+  linkUrl    String?               // click destination (internal route or external URL)
+  title      String?               // optional alt / label
+  active    Boolean  @default(false)
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([active, position])
+}
+
+model Product {
+  id          String       @id @default(cuid())
+  title       String
+  titleEs     String?      // Spanish translation (auto/manual); falls back to title
+  slug        String?      @unique
+  description String?
+  descriptionEs String?    @db.Text // Spanish translation; falls back to description
+  price       Decimal      @db.Decimal(10, 2)
+  discount    Int?
+  hsCode      String
+  category    String?
+  categoryId  String?
+  categoryRef Category?    @relation(fields: [categoryId], references: [id])
+  stock       Int          @default(0)
+  // Per-product shipping is set explicitly per region/zone & method via
+  // ProductShippingRate. Each product is shipped & charged independently;
+  // the customer picks one method (normal | fast) per product line.
+  shippingRates ProductShippingRate[]
+  images      Json?
+  // Technical specifications: ordered array of { label, value } pairs, shown as
+  // a spec table on the product page and used by the side-by-side comparator.
+  specs       Json?
+  featured    Boolean      @default(false)
+  // Home "Destacados" hero box (independent from `featured` which drives the
+  // down-page "Big Offers" section).
+  heroFeatured Boolean     @default(false)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  orderItems  OrderItem[]
+  variants    Variant[]
+  reviews     Review[]
+
+  @@index([category])
+  @@index([categoryId])
+  @@index([slug])
+  @@index([featured])
+  @@index([heroFeatured])
+  @@index([createdAt])
+  @@index([title])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating    Int      // 1–5 stars
+  title     String?  @db.VarChar(100)
+  body      String?  @db.Text
+  images    Json?    // up to a few photo data-URLs/URLs attached by the reviewer
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([productId, userId])
+  @@index([productId])
+  @@index([userId])
+  @@index([rating])
+}
+
+model Variant {
+  id           String      @id @default(cuid())
+  productId    String
+  product      Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sku          String      @unique
+  price        Decimal     @db.Decimal(12, 2)
+  comparePrice Decimal?    @db.Decimal(12, 2)
+  stock        Int         @default(0)
+  barcode      String?
+  weightGrams  Int?
+  // Free-form key-value pairs: { "color": "Black", "version": "Pro", "storage": "256GB" }
+  attributes   Json        @default("{}")
+  images       Json?
+  position     Int         @default(0)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  orderItems   OrderItem[]
+
+  @@index([productId])
+  @@index([sku])
+}
+
+model Order {
+  id            String        @id @default(cuid())
+  orderNumber   String        @unique
+  // Guest checkout: `userId` is null for orders placed without an account.
+  // `guestEmail`/`guestName` capture the contact details, and `guestToken` is a
+  // random secret that lets the (logged-out) buyer create the payment intent and
+  // view the order without a session. When a guest later registers with the same
+  // email, their guest orders are linked to the new account.
+  user          User?         @relation(fields: [userId], references: [id])
+  userId        String?
+  guestEmail    String?
+  guestName     String?
+  guestToken    String?
+  totalAmount   Decimal       @db.Decimal(12, 2)
+  currency      String        @default("USD")
+  // Multi-currency: orderItems are stored in `baseCurrency` (USD); `totalAmount`
+  // is the amount actually charged in `currency`. `exchangeRate` is the USD→`currency`
+  // rate (margin included) frozen at purchase time, so historical orders stay correct.
+  baseCurrency  String        @default("USD")
+  exchangeRate  Decimal       @default(1) @db.Decimal(18, 8)
+  // Coupon discount applied, stored in the base currency (USD) like line items.
+  // `totalAmount` already has it subtracted. `couponCode` is the code used.
+  couponCode    String?
+  discountAmount Decimal      @default(0) @db.Decimal(12, 2)
+  // Promoter/affiliate code used on this order (for commission attribution).
+  promoterCode  String?
+  // Loyalty redemption applied to this order (points spent + their USD value).
+  pointsRedeemed Int          @default(0)
+  pointsDiscount Decimal      @default(0) @db.Decimal(12, 2)
+  status        OrderStatus   @default(PENDING)
+  shippingAddress Json
+  billingAddress  Json
+  stripePaymentIntentId String?
+  stripeSessionId String?
+  subOrders      SubOrder[]
+  returnRequests ReturnRequest[]
+  supplierOrders SupplierOrder[]
+  couponRedemptions CouponRedemption[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([orderNumber])
+  @@index([status])
+  @@index([createdAt])
+  @@index([guestEmail])
+}
+
+model SubOrder {
+  id            String        @id @default(cuid())
+  order         Order         @relation(fields: [orderId], references: [id])
+  orderId       String
+  items         OrderItem[]
+  trackingNumber String?
+  status        OrderStatus   @default(PENDING)
+  createdAt     DateTime      @default(now())
+}
+
+model OrderItem {
+  id         String   @id @default(cuid())
+  product    Product  @relation(fields: [productId], references: [id])
+  productId  String
+  variant    Variant? @relation(fields: [variantId], references: [id])
+  variantId  String?
+  subOrder   SubOrder @relation(fields: [subOrderId], references: [id])
+  subOrderId String
+  quantity   Int
+  unitPrice  Decimal  @db.Decimal(10, 2)
+  shippingMethod String?  @default("normal")  // "normal" | "fast"
+  shippingPrice  Decimal? @db.Decimal(10, 2) @default(0)
+  hsCode     String
+
+  @@index([productId])
+  @@index([variantId])
+  @@index([subOrderId])
+}
+
+model ReturnRequest {
+  id         String      @id @default(cuid())
+  order     Order       @relation(fields: [orderId], references: [id])
+  orderId   String
+  reason     String
+  status     ReturnStatus @default(PENDING)
+  images     Json?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@index([orderId])
+  @@index([status])
+}
+
+model Blog {
+  id            String     @id @default(cuid())
+  title         String
+  titleEs       String?    // Spanish translation; falls back to title
+  slug          String     @unique
+  excerpt       String?    @db.VarChar(2000)
+  excerptEs     String?    @db.VarChar(2000) // Spanish; falls back to excerpt
+  content       String     @db.Text
+  contentEs     String?    @db.Text // Spanish; falls back to content
+  featuredImage String?
+  authorId      String?
+  published     Boolean    @default(false)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([slug])
+  @@index([published])
+  @@index([createdAt])
+}
+
+model Project {
+  id          String    @id @default(cuid())
+  title       String
+  titleEs     String?   // Spanish translation; falls back to title
+  description String?   @db.Text
+  descriptionEs String? @db.Text // Spanish; falls back to description
+  client      String?
+  year        String?
+  status      String    @default("Completed") // Completed, In Progress
+  images      Json?     // Array of image URLs
+  features    Json?     // Array of feature strings
+  featuresEs  Json?     // Spanish feature strings; falls back to features
+  featured    Boolean   @default(false) // Show in the home "Projects" reveal panel
+  color       String?   @default("#3f7fd6") // Card background color in the home "Projects" panel
+  category    String?   // Groups projects into columns on the /projects page
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status])
+  @@index([featured])
+  @@index([category])
+  @@index([createdAt])
+}
+
+model Service {
+  id          String     @id @default(cuid())
+  title       String
+  titleEs     String?    // Spanish translation; falls back to title
+  description String     @db.Text
+  descriptionEs String?  @db.Text // Spanish; falls back to description
+  iconName    String?    // Icon identifier (e.g., "Cpu", "Code", "Globe")
+  features    Json?      // Array of feature strings
+  featuresEs  Json?      // Spanish feature strings; falls back to features
+  price       String?    // Optional price string (e.g., "$2,999")
+  duration    String?    // Optional duration (e.g., "4-6 weeks")
+  active      Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([active])
+  @@index([createdAt])
+}
+
+model ContactMessage {
+  id          String     @id @default(cuid())
+  name        String
+  email       String     @db.VarChar(255)
+  subject     String?
+  message     String     @db.Text
+  isRead      Boolean    @default(false)
+  archived    Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([email])
+  @@index([isRead])
+  @@index([archived])
+  @@index([createdAt])
+}
+
+model UserMessage {
+  id              String          @id @default(cuid())
+  user            User            @relation(fields: [userId], references: [id])
+  userId          String
+  sender          String          // "Admin", "System", "Support", etc.
+  subject         String
+  message         String          @db.Text
+  isRead          Boolean         @default(false)
+  contactMessageId String?        // Link to ContactMessage if this is a reply
+  status          MessageStatus   @default(SENT)
+  seenAt          DateTime?
+  deletedForUser  Boolean         @default(false) // Soft delete for user
+  deletedForEveryone Boolean      @default(false) // Soft delete for everyone
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([userId])
+  @@index([isRead])
+  @@index([createdAt])
+  @@index([contactMessageId])
+  @@index([status])
+}
+
+model CurrencyRate {
+  id          String    @id @default(cuid())
+  base        String
+  target      String
+  rate        Float
+  lastFetched DateTime @default(now())
+
+  @@index([base, target])
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  ip        String?
+  userAgent String?
+  city      String?
+  country   String?
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([email])
+  @@index([ip])
+  @@index([createdAt])
+}
+
+model IpActivity {
+  id        String   @id @default(cuid())
+  ip        String   @unique
+  hits      Int      @default(1)
+  city      String?
+  country   String?
+  lastSeen  DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@index([ip])
+}
+
+model SecurityLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation("UserLogs", fields: [userId], references: [id])
+  adminId   String?
+  admin     User?    @relation("AdminLogs", fields: [adminId], references: [id])
+  action    String
+  ip        String?
+  userAgent String?
+  city      String?
+  country   String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([adminId])
+  @@index([action])
+  @@index([createdAt])
+}
+
+
+model SecurityMetric {
+  id        String   @id @default(cuid())
+  type      String
+  value     Int
+  window    String
+  createdAt DateTime @default(now())
+
+  @@index([type])
+  @@index([createdAt])
+}
+
+model BlockedIp {
+  id        String   @id @default(cuid())
+  ip        String   @unique
+  reason    String?
+  city      String?
+  country   String?
+  createdAt DateTime @default(now())
+
+  @@index([ip])
+}
+
+model StripeEvent {
+  id        String   @id // Use Stripe's event ID
+  type      String
+  processed Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// ─── Shipping ─────────────────────────────────────────────────────────────────
+
+// One row per zone (zone 1, 2, 3). Zone 3 is the default for unlisted countries.
+model ShippingZone {
+  id        String   @id @default(cuid())
+  zone      Int      @unique          // 1 | 2 | 3
+  name      String                    // "Major markets"
+  label     String                    // "Standard (5–10 business days)"
+  fastLabel String   @default("Express (2–4 business days)")
+  rate      Decimal  @db.Decimal(10, 2)  // legacy whole-order fallback rate
+  countries String[]                  // ISO 3166-1 alpha-2 codes
+  isDefault Boolean  @default(false)  // true for zone 3 (catch-all)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([zone])
+}
+
+// Single-row config table for global shipping settings.
+model ShippingConfig {
+  id            String   @id @default(cuid())
+  freeThreshold Decimal  @db.Decimal(10, 2)  // orders >= this get free shipping
+  currency      String   @default("USD")
+  updatedAt     DateTime @updatedAt
+}
+
+// Explicit shipping price per (product, zone) for each method — no multipliers.
+// One row per zone the admin priced; missing rows default to 0 (free).
+model ProductShippingRate {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  zone      Int                                   // matches ShippingZone.zone (1 | 2 | 3)
+  normal    Decimal  @db.Decimal(10, 2) @default(0)
+  fast      Decimal  @db.Decimal(10, 2) @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([productId, zone])
+  @@index([productId])
+}
+
+
+
+// ── Promoters / affiliates ───────────────────────────────────────────────────
+// A promoter has a unique code. When a customer uses it, the customer gets a
+// discount AND the promoter earns a commission (tracked in USD as money owed,
+// paid out off-platform). Commission accrues once the order is paid.
+model Promoter {
+  id              String   @id @default(cuid())
+  code            String   @unique          // stored uppercase
+  name            String
+  email           String?
+  active          Boolean  @default(true)
+  // Customer-facing discount applied when the code is used.
+  discountType    RateType @default(PERCENT)
+  discountValue   Decimal  @default(0) @db.Decimal(12, 2)
+  // Commission the promoter earns per paid sale (PERCENT of goods, or FIXED).
+  commissionType  RateType @default(PERCENT)
+  commissionValue Decimal  @default(0) @db.Decimal(12, 2)
+  // Accounting in USD: `balance` is what's currently owed (unpaid).
+  balance         Decimal  @default(0) @db.Decimal(12, 2)
+  totalEarned     Decimal  @default(0) @db.Decimal(12, 2)
+  totalPaid       Decimal  @default(0) @db.Decimal(12, 2)
+  salesCount      Int      @default(0)
+  commissions     PromoterCommission[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([code])
+  @@index([active])
+}
+
+model PromoterCommission {
+  id         String                   @id @default(cuid())
+  promoter   Promoter                 @relation(fields: [promoterId], references: [id], onDelete: Cascade)
+  promoterId String
+  orderId    String                   @unique  // one commission per order (idempotent)
+  amount     Decimal                  @db.Decimal(12, 2)
+  status     PromoterCommissionStatus @default(PENDING)
+  createdAt  DateTime                 @default(now())
+
+  @@index([promoterId])
+  @@index([status])
+}
+
+enum RateType {
+  PERCENT
+  FIXED
+}
+
+enum PromoterCommissionStatus {
+  PENDING
+  PAID
+}
+
+// A customer's request to join the promoter programme. One application per user
+// (re-applying after a rejection reuses the same row). On approval the admin
+// creates the actual Promoter (with a code + rates) matched to this email, and
+// the application is marked APPROVED.
+model PromoterApplication {
+  id         String                    @id @default(cuid())
+  userId     String                    @unique
+  user       User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  email      String
+  // Where the applicant plans to promote (social handles / website). Optional.
+  channels   String?                   @db.Text
+  // Free-form motivation / pitch from the applicant. Optional.
+  message    String?                   @db.Text
+  status     PromoterApplicationStatus @default(PENDING)
+  reviewedAt DateTime?
+  createdAt  DateTime                  @default(now())
+  updatedAt  DateTime                  @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+enum PromoterApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// ── Loyalty points ───────────────────────────────────────────────────────────
+// Customers earn points (purchases, reviews) and redeem them for a checkout
+// discount. `LoyaltyTransaction` is the audit ledger; `User.loyaltyPoints` is
+// the cached balance. Earn/redeem rates live in the singleton LoyaltyConfig.
+model LoyaltyTransaction {
+  id          String           @id @default(cuid())
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  points      Int              // positive = earned, negative = redeemed
+  type        LoyaltyTxnType
+  orderId     String?          // related order, when applicable
+  description String?
+  createdAt   DateTime         @default(now())
+
+  @@index([userId])
+  @@index([orderId])
+  @@index([type])
+}
+
+enum LoyaltyTxnType {
+  EARN_PURCHASE
+  EARN_REVIEW
+  REDEEM
+  REFUND
+  ADMIN_ADJUST
+}
+
+model LoyaltyConfig {
+  id                  String   @id @default("default")
+  active              Boolean  @default(true)
+  earnPerCurrency     Float    @default(1)    // points earned per 1 USD of goods
+  earnPerReview       Int      @default(50)   // points per published review
+  redeemPointsPerUnit Int      @default(100)  // points needed for 1 USD discount
+  minRedeem           Int      @default(100)  // minimum points per redemption
+  maxRedeemPercent    Int      @default(50)   // cap: % of goods subtotal payable with points
+  updatedAt           DateTime @updatedAt
+}
+
+// ── Raffle / giveaway ────────────────────────────────────────────────────────
+// At most one ACTIVE raffle at a time (enforced in the admin create endpoint).
+// Customers earn weighted entries by reviewing products they purchased; the
+// winner is drawn at random with probability proportional to entries.
+model Raffle {
+  id               String        @id @default(cuid())
+  title            String
+  description      String?
+  prize            String
+  imageUrl         String?       @db.Text
+  status           RaffleStatus  @default(ACTIVE)
+  entriesPerReview Int           @default(1)
+  endsAt           DateTime?
+  winnerId         String?
+  winner           User?         @relation("RaffleWinner", fields: [winnerId], references: [id])
+  drawnAt          DateTime?
+  entries          RaffleEntry[]
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@index([status])
+}
+
+model RaffleEntry {
+  id        String   @id @default(cuid())
+  raffle    Raffle   @relation(fields: [raffleId], references: [id], onDelete: Cascade)
+  raffleId  String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  entries   Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([raffleId, userId])
+  @@index([raffleId])
+  @@index([userId])
+}
+
+enum RaffleStatus {
+  ACTIVE
+  DRAWN
+  CANCELLED
+}
+
+// ── Abandoned-cart recovery ──────────────────────────────────────────────────
+// A server-side snapshot of a shopper's cart, keyed by email (one active cart
+// per email). Synced from the client whenever the cart changes and an email is
+// known (logged-in account, guest checkout email, or an opt-in on the cart
+// page). A scheduled job emails a recovery link for carts left untouched for a
+// while; `recoveryToken` lets the link restore the cart without a login.
+model AbandonedCart {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  userId         String?
+  items          Json      // [{ productId, variantId?, name, price, image, quantity }]
+  currency       String    @default("USD")
+  recoveryToken  String    @unique
+  reminderSentAt DateTime?
+  recoveredAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([updatedAt])
+  @@index([reminderSentAt])
+  @@index([userId])
+}
+
+// ── Discount coupons ─────────────────────────────────────────────────────────
+// Coupon `value` is interpreted by `type`:
+//   PERCENT       → percent off the goods subtotal (value = 0..100)
+//   FIXED         → fixed amount off, in the base currency (USD)
+//   FREE_SHIPPING → zeroes the shipping cost (value ignored)
+model Coupon {
+  id             String     @id @default(cuid())
+  code           String     @unique           // stored uppercase
+  type           CouponType
+  value          Decimal    @default(0) @db.Decimal(12, 2)
+  // Optional minimum goods subtotal (USD) required for the coupon to apply.
+  minSubtotal    Decimal?   @db.Decimal(12, 2)
+  // Optional global cap on total redemptions; null = unlimited.
+  maxRedemptions Int?
+  // Optional per-user cap; null = unlimited per user.
+  perUserLimit   Int?
+  usedCount      Int        @default(0)
+  active         Boolean    @default(true)
+  startsAt       DateTime?
+  expiresAt      DateTime?
+  description    String?
+  redemptions    CouponRedemption[]
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@index([code])
+  @@index([active])
+}
+
+model CouponRedemption {
+  id        String   @id @default(cuid())
+  coupon    Coupon   @relation(fields: [couponId], references: [id])
+  couponId  String
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  order     Order    @relation(fields: [orderId], references: [id])
+  orderId   String
+  createdAt DateTime @default(now())
+
+  @@index([couponId])
+  @@index([userId])
+  @@index([orderId])
+}
+
+// Newsletter subscribers WITHOUT an account (anonymous visitors). Registered
+// users opt in via User.marketingOptIn instead; the admin newsletter send
+// targets the union of both, de-duplicated by email.
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([active])
+}
+
+enum CouponType {
+  PERCENT
+  FIXED
+  FREE_SHIPPING
+}
+
+enum OrderStatus {
+  PENDING           // legacy: order created (pre-dropshipping)
+  PROCESSED         // legacy: payment confirmed (pre-dropshipping)
+  PAYMENT_PENDING   // order created, awaiting payment
+  PAID              // payment confirmed
+  SENT_TO_SUPPLIER  // order forwarded to supplier
+  SUPPLIER_ACCEPTED // supplier acknowledged the order
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  FAILED_SUPPLIER   // supplier rejected or unreachable after max retries
+  REFUND_PENDING
+  REFUNDED
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DROPSHIPPING / SUPPLIER INTEGRATION
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Supplier {
+  id             String               @id @default(cuid())
+  name           String
+  isActive       Boolean              @default(true)
+  adapterType    String               @default("generic")  // "generic" | "cj" | "aliexpress"
+  apiBaseUrl     String?              // generic only
+  apiKey         String?              // generic: API key | cj: CJ API key | aliexpress: App Key
+  hmacSecret     String?              // generic: webhook secret | aliexpress: App Secret
+  credentials    Json?                // extra per-adapter data, e.g. { "accessToken": "..." } for aliexpress
+  timeoutMs      Int                  @default(10000)
+  maxRetries     Int                  @default(3)
+  webhookFormat  String               @default("generic")
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  supplierOrders SupplierOrder[]
+  variantMaps    SupplierVariantMap[]
+}
+
+// Maps a local product/variant to a supplier SKU.
+// Variant-level mapping takes priority over product-level.
+model SupplierVariantMap {
+  id                String   @id @default(cuid())
+  supplierId        String
+  supplier          Supplier @relation(fields: [supplierId], references: [id])
+  localProductId    String?
+  localVariantId    String?
+  supplierSku       String
+  supplierProductId String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([supplierId, localVariantId])
+  @@unique([supplierId, localProductId])
+  @@index([supplierId])
+  @@index([localProductId])
+  @@index([localVariantId])
+}
+
+model SupplierOrder {
+  id                String              @id @default(cuid())
+  orderId           String
+  order             Order               @relation(fields: [orderId], references: [id])
+  supplierId        String
+  supplier          Supplier            @relation(fields: [supplierId], references: [id])
+  supplierOrderId   String?
+  idempotencyKey    String              @unique
+  status            SupplierOrderStatus @default(CREATED)
+  shippingMethod    String              @default("standard")
+  estimatedShipDate DateTime?
+  trackingNumber    String?
+  errorMessage      String?             @db.Text
+  retryCount        Int                 @default(0)
+  lastAttemptAt     DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  webhookEvents     SupplierWebhookEvent[]
+  retryJobs         SupplierRetryJob[]
+
+  @@index([orderId])
+  @@index([supplierOrderId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+// Deduplication log for supplier webhooks
+model SupplierWebhookEvent {
+  id              String         @id @default(cuid())
+  supplierOrderId String?
+  supplierOrder   SupplierOrder? @relation(fields: [supplierOrderId], references: [id])
+  eventId         String         @unique
+  payload         Json
+  processedAt     DateTime?
+  createdAt       DateTime       @default(now())
+
+  @@index([supplierOrderId])
+  @@index([eventId])
+}
+
+// Queue of pending retries for failed supplier API calls
+model SupplierRetryJob {
+  id              String        @id @default(cuid())
+  supplierOrderId String
+  supplierOrder   SupplierOrder @relation(fields: [supplierOrderId], references: [id])
+  scheduledAt     DateTime
+  attemptNumber   Int
+  status          RetryJobStatus @default(PENDING)
+  error           String?        @db.Text
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([status, scheduledAt])
+  @@index([supplierOrderId])
+}
+
+enum SupplierOrderStatus {
+  CREATED
+  SENT
+  ACCEPTED
+  SHIPPED
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+
+enum RetryJobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  DEAD
+}
+
+enum ReturnStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum MessageStatus {
+  SENT
+  SEEN
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AI APPS PLATFORM
+// ─────────────────────────────────────────────────────────────────────────────
+
+// An AI application offered on the platform (e.g. "AI Writing", "AI Image")
+model App {
+  id          String    @id @default(cuid())
+  name        String    @unique   // slug: "ai-writing"
+  displayName String              // "AI Writing Assistant"
+  description String?   @db.Text
+  longDescription String? @db.Text
+  iconName    String?             // lucide icon name for the UI
+  color       String?             // brand hex: "#6366f1"
+  usageUnit   String              // what is counted: "words" | "images" | "completions" | "tokens"
+  status      AppStatus @default(ACTIVE)
+  position    Int       @default(0)
+  featured    Boolean   @default(false) // Show in the home "Apps" reveal panel
+  features    Json?               // string[] of feature bullets shown on the pricing card
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  planAccess   PlanAppAccess[]
+  dailyUsage   DailyUsage[]
+  monthlyUsage MonthlyUsage[]
+
+  @@index([status])
+  @@index([position])
+  @@index([featured])
+}
+
+enum AppStatus {
+  ACTIVE
+  BETA
+  COMING_SOON
+  DEPRECATED
+}
+
+// A subscription plan — free tier, per-app plan, or bundle
+model Plan {
+  id              String          @id @default(cuid())
+  name            String                          // "AI Writing Pro"
+  slug            String          @unique         // "ai-writing-pro"
+  description     String?
+  type            PlanType
+  price           Decimal         @db.Decimal(10, 2)  // 0.00 for free
+  interval        BillingInterval?                // null = free / lifetime
+  stripePriceId   String?                         // Stripe Price ID (set after Stripe setup)
+  stripeProductId String?
+  isActive        Boolean         @default(true)
+  isPopular       Boolean         @default(false) // shows "Most popular" badge
+  position        Int             @default(0)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  appAccess     PlanAppAccess[]
+  subscriptions Subscription[]
+
+  @@index([type])
+  @@index([isActive])
+}
+
+enum PlanType {
+  FREE      // auto-assigned free tier
+  APP       // paid plan for a single app
+  BUNDLE    // paid plan covering multiple / all apps
+  ENTERPRISE
+}
+
+enum BillingInterval {
+  MONTHLY
+  YEARLY
+  LIFETIME
+}
+
+// Core linking table: which apps a plan includes, and at what usage limits per app.
+// Adding a new app to a bundle = inserting one row here.
+model PlanAppAccess {
+  id           String  @id @default(cuid())
+  planId       String
+  plan         Plan    @relation(fields: [planId], references: [id], onDelete: Cascade)
+  appId        String
+  app          App     @relation(fields: [appId], references: [id], onDelete: Cascade)
+  dailyLimit   Int?    // null = unlimited
+  monthlyLimit Int?    // null = unlimited
+  features     Json?   // { "export": true, "priority_queue": true, "api_access": false }
+
+  @@unique([planId, appId])
+  @@index([appId])
+  @@index([planId])
+}
+
+// A user's active subscription to a plan
+model Subscription {
+  id                   String             @id @default(cuid())
+  userId               String
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId               String
+  plan                 Plan               @relation(fields: [planId], references: [id])
+  status               SubscriptionStatus @default(ACTIVE)
+  currentPeriodStart   DateTime
+  currentPeriodEnd     DateTime
+  cancelAtPeriodEnd    Boolean            @default(false)
+  stripeSubscriptionId String?            @unique
+  trialEndsAt          DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([currentPeriodEnd])
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  EXPIRED
+}
+
+// Usage counter per user per app per calendar day.
+// Compound PK — upserted atomically with { count: { increment: n } }
+model DailyUsage {
+  userId    String
+  appId     String
+  app       App      @relation(fields: [appId], references: [id])
+  date      String   // ISO date: "2026-04-23"
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, appId, date])
+  @@index([userId, appId])
+}
+
+// Usage counter per user per app per calendar month.
+model MonthlyUsage {
+  userId    String
+  appId     String
+  app       App      @relation(fields: [appId], references: [id])
+  month     String   // ISO month: "2026-04"
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, appId, month])
+  @@index([userId, appId])
+}
+
+// Editable impact figures for the /impact page. Single "main" row — set the
+// numbers directly in the database (e.g. `npx prisma studio`).
+model ImpactStat {
+  id            String   @id @default("main")
+  currency      String   @default("USD")
+  monthDonation Float    @default(0)
+  monthGoal     Float    @default(0)
+  totalDonated  Float    @default(0)
+  updatedAt     DateTime @updatedAt
+}

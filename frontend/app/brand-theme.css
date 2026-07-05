@@ -1,0 +1,121 @@
+/* ============================================================
+   Brand theme helpers
+   ------------------------------------------------------------
+   app/globals.css is a frozen, pre-compiled Tailwind stylesheet,
+   so new hover/focus/ring/brand utilities are NOT generated on the
+   fly. These plain-CSS classes provide the dark-blue brand controls
+   (matching the hero banner #2563EB) used by the cart and admin.
+   ============================================================ */
+
+:root {
+  --brand-blue: #2563eb;       /* hero banner blue */
+  --brand-blue-hover: #1e49c9;
+  --brand-blue-dark: #1d4ed8;
+}
+
+/* ---- Primary dark-blue button (banner colour) ---- */
+.btn-brand {
+  background-image: linear-gradient(180deg, #3b74ff 0%, var(--brand-blue) 60%, #1f56e0 100%);
+  background-color: var(--brand-blue);
+  color: #fff;
+  font-weight: 600;
+  transition: filter .2s ease, box-shadow .2s ease, transform .12s ease;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, .28), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+.btn-brand:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px rgba(37, 99, 235, .38), inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+.btn-brand:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 4px 12px rgba(37, 99, 235, .3); }
+.btn-brand:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(37, 99, 235, .35); }
+.btn-brand:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; filter: none; }
+
+/* ---- Soft neutral (secondary) button — light surfaces ---- */
+.btn-soft {
+  background-color: #f1f5f9;
+  color: #334155;
+  font-weight: 600;
+  border: 1px solid #e2e8f0;
+  transition: background-color .2s ease, border-color .2s ease, transform .12s ease, box-shadow .2s ease;
+}
+.btn-soft:hover:not(:disabled) {
+  background-color: #e9eef5;
+  border-color: #cbd5e1;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, .06);
+}
+.btn-soft:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+.btn-soft:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(100, 116, 139, .25); }
+.btn-soft:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ---- Soft danger button (e.g. Clear cart) ---- */
+.btn-danger-soft {
+  background-color: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+  font-weight: 600;
+  transition: background-color .2s ease, border-color .2s ease;
+}
+.btn-danger-soft:hover:not(:disabled) { background-color: #fee2e2; border-color: #fca5a5; }
+
+/* ---- Square icon buttons (admin rows) ---- */
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  border-radius: .5rem;
+  transition: background-color .2s ease, transform .12s ease;
+}
+.btn-icon:active:not(:disabled) { transform: translateY(1px); }
+.btn-icon:disabled { opacity: .5; cursor: not-allowed; }
+.btn-icon-primary { background-color: var(--brand-blue); }
+.btn-icon-primary:hover:not(:disabled) { background-color: var(--brand-blue-hover); }
+.btn-icon-danger { background-color: #ef4444; }
+.btn-icon-danger:hover:not(:disabled) { background-color: #dc2626; }
+
+/* ---- Light form field (cart) ---- */
+.field-light {
+  width: 100%;
+  padding: .7rem 1rem;
+  border-radius: .75rem;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.field-light::placeholder { color: #94a3b8; }
+.field-light:focus {
+  outline: none;
+  border-color: var(--brand-blue);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .15);
+}
+
+/* ---- Native <select> reset + chevron (fixes the "weird button" look) ---- */
+.select-light {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  cursor: pointer;
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1rem center;
+  background-size: 1rem;
+}
+.select-light::-ms-expand { display: none; }
+
+/* ---- Inline hover helpers (frozen CSS lacks hover:text-* variants) ---- */
+.hover-blue { transition: color .15s ease; }
+.hover-blue:hover { color: var(--brand-blue); }
+.hover-red { transition: color .15s ease; }
+.hover-red:hover { color: #dc2626; }
+
+/* ---- Light card surface (cart) ---- */
+.card-light {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px rgba(15, 23, 42, .06);
+}

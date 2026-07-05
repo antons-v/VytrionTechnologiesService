@@ -1,0 +1,204 @@
+/* ============================================================
+   Global motion & polish layer
+   ------------------------------------------------------------
+   Site-wide micro-interactions, scroll reveals, refined focus
+   states and surfaces. Plain CSS so it works regardless of the
+   Tailwind JIT, and applies to every page at once.
+   All motion is disabled under prefers-reduced-motion.
+   ============================================================ */
+
+/* Refined scrollbars (dark, slim, on-brand) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.7); background-clip: padding-box; }
+
+/* ---- Better, consistent focus rings for keyboard users ---- */
+:where(a, button, [role="button"], input, select, textarea):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.45);
+  border-radius: 0.5rem;
+}
+
+/* ---- Keyframes ---- */
+@keyframes vt-fade-up {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes vt-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes vt-scale-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes vt-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-8px); }
+}
+@keyframes vt-shimmer {
+  100% { transform: translateX(100%); }
+}
+@keyframes vt-gradient-pan {
+  0%, 100% { background-position: 0% 50%; }
+  50%      { background-position: 100% 50%; }
+}
+/* Subtle breathing zoom applied ONLY to the hero cutout layer, so the caped
+   figure gently pushes forward while the space backdrop stays still. Scale
+   never drops below 1 and the origin sits on the figure, so the cutout always
+   covers the baked-in original underneath (no ghosting). */
+@keyframes vt-hero-zoom {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.03); }
+}
+.vt-hero-zoom {
+  animation: vt-hero-zoom 5s ease-in-out infinite;
+  transform-origin: 81% 52%;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vt-hero-zoom { animation: none; }
+}
+/* Glint that sweeps across gradient-clipped text (e.g. the Featured title). */
+@keyframes vt-text-shine {
+  0%   { background-position: 130% center; }
+  100% { background-position: -30% center; }
+}
+.vt-text-shine {
+  background-image: linear-gradient(110deg, #57c4f5 0%, #57c4f5 40%, #ffffff 50%, #57c4f5 60%, #57c4f5 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: vt-text-shine 4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vt-text-shine { animation: none; }
+}
+
+/* ---- Entrance utilities ---- */
+.vt-fade-up   { animation: vt-fade-up .6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.vt-fade-in   { animation: vt-fade-in .6s ease both; }
+.vt-scale-in  { animation: vt-scale-in .5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.vt-delay-1   { animation-delay: .08s; }
+.vt-delay-2   { animation-delay: .16s; }
+.vt-delay-3   { animation-delay: .24s; }
+.vt-delay-4   { animation-delay: .32s; }
+.vt-delay-5   { animation-delay: .4s; }
+
+/* ---- Scroll reveal (toggled by IntersectionObserver via the Reveal component) ---- */
+.vt-reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity .7s cubic-bezier(0.22, 1, 0.36, 1), transform .7s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+.vt-reveal.vt-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---- Hover lift for cards / tiles ---- */
+.vt-lift {
+  transition: transform .3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow .3s ease, border-color .3s ease;
+}
+.vt-lift:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 18px 40px -12px rgba(2, 6, 23, 0.45);
+}
+
+/* ---- Press feedback for clickable things ---- */
+.vt-press { transition: transform .12s ease; }
+.vt-press:active { transform: scale(0.97); }
+
+/* ---- Animated gradient text (headings / accents) ---- */
+.vt-gradient-text {
+  background: linear-gradient(100deg, #06b6d4, #3b82f6, #8b5cf6, #06b6d4);
+  background-size: 250% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: vt-gradient-pan 6s ease infinite;
+}
+
+/* ---- Shimmer loading skeleton ---- */
+.vt-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: rgba(148, 163, 184, 0.15);
+}
+.vt-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+  animation: vt-shimmer 1.6s infinite;
+}
+
+/* ---- Glass surface ---- */
+.vt-glass {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* ---- Underline-grow link ---- */
+.vt-underline {
+  position: relative;
+}
+.vt-underline::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  height: 2px;
+  width: 100%;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: currentColor;
+  transition: transform .3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.vt-underline:hover::after { transform: scaleX(1); }
+
+/* ---- Image zoom-on-hover container ---- */
+.vt-zoom { overflow: hidden; }
+.vt-zoom img,
+.vt-zoom > .vt-zoom-target {
+  transition: transform .5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.vt-zoom:hover img,
+.vt-zoom:hover > .vt-zoom-target { transform: scale(1.07); }
+
+/* ---- Respect reduced-motion ---- */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .vt-reveal { opacity: 1; transform: none; }
+  .vt-rv { opacity: 1 !important; transform: none !important; filter: none !important; }
+}
+
+/* Contact: paper plane flying up toward the robot on send. */
+@keyframes vt-plane-fly {
+  0%   { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 0; }
+  15%  { opacity: 1; }
+  100% { transform: translate(90px, -150px) rotate(28deg) scale(1.35); opacity: 0; }
+}
+.vt-plane-fly { animation: vt-plane-fly 850ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
