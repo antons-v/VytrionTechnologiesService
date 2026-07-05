@@ -12,9 +12,14 @@ import logoImage from "../assets/77ac9b30465e2a638fe36d43d6692e10b6bf92e1.png";
 // language (the old i18n `nav.*` keys were e-commerce-specific).
 const NAV = [
   { href: "/", es: "Inicio", en: "Home" },
+  { href: "/portfolio", es: "Portafolio", en: "Portfolio" },
   { href: "/impact", es: "Impacto", en: "Impact" },
   { href: "/contact", es: "Contacto", en: "Contact" },
 ];
+
+// Which nav targets are "in-scene" rooms on the home (handled by the 3D tour).
+// Anything else (e.g. /portfolio) is a normal page → let the <Link> navigate.
+const IN_SCENE = new Set(["/", "/impact", "/contact"]);
 
 export function Header() {
   const { lang } = useTranslation();
@@ -28,7 +33,7 @@ export function Header() {
   const onNav = (href: string) => (e: React.MouseEvent) => {
     setOpen(false);
     const fn = (window as unknown as { __vytrionGoRoom?: (k: "impact" | "contact" | null) => void }).__vytrionGoRoom;
-    if (!fn) return;
+    if (!fn || !IN_SCENE.has(href)) return; // no handler, or a normal page → navigate
     e.preventDefault();
     fn(href === "/impact" ? "impact" : href === "/contact" ? "contact" : null);
   };

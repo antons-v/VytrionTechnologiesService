@@ -607,6 +607,19 @@ export const contactAPI = {
 }
 
 // =======================
+// PORTFOLIO / AUTOMATIONS API (public)
+// =======================
+export type PortfolioItem = { id: string; title: string; imageUrl: string; link: string | null; description: string };
+export type AutomationItem = { id: string; title: string; mediaUrl: string; mediaType: string; description: string };
+
+export const portfolioAPI = {
+  getAll: (): Promise<{ items: PortfolioItem[] }> => api.get('/portfolio').then(r => r.data),
+}
+export const automationsAPI = {
+  getAll: (): Promise<{ items: AutomationItem[] }> => api.get('/automations').then(r => r.data),
+}
+
+// =======================
 // MESSAGES API
 // =======================
 export const messagesAPI = {
