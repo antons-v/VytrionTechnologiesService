@@ -117,18 +117,24 @@ export default function RobotHeroPreview({ initialRoom }: { initialRoom?: Overla
     });
     return () => { alive = false; };
   }, []);
-  const pieces: GalleryPiece[] = useMemo(
+  const allPieces: GalleryPiece[] = useMemo(
     () => [
       ...projects.map((p) => ({ id: p.id, title: p.title, imageUrl: p.imageUrl, description: p.description, link: p.link, kind: "project" as const })),
       ...automations.map((a) => ({ id: a.id, title: a.title, imageUrl: a.mediaUrl, description: a.description, link: null, kind: "automation" as const })),
     ],
     [projects, automations]
   );
-  // Carrusel de la sala portfolio: índice activo + navegación.
-  const [pfIndex, setPfIndex] = useState(0);
-  const pfCount = pieces.length;
-  const pfNext = () => setPfIndex((i) => (pfCount ? (i + 1) % pfCount : 0));
-  const pfPrev = () => setPfIndex((i) => (pfCount ? (i - 1 + pfCount) % pfCount : 0));
+  // Sala portfolio: filtro por tipo + páginas de 5 (mostradas en U invertida).
+  type PfFilter = "all" | "project" | "automation";
+  const [pfFilter, setPfFilter] = useState<PfFilter>("all");
+  const [pfPage, setPfPage] = useState(0);
+  const filtered = useMemo(() => allPieces.filter((p) => pfFilter === "all" || p.kind === pfFilter), [allPieces, pfFilter]);
+  const pfPageCount = Math.max(1, Math.ceil(filtered.length / 5));
+  const pfPageSafe = Math.min(pfPage, pfPageCount - 1);
+  const pfVisible = filtered.slice(pfPageSafe * 5, pfPageSafe * 5 + 5);
+  const pfNext = () => setPfPage((p) => (p + 1) % pfPageCount);
+  const pfPrev = () => setPfPage((p) => (p - 1 + pfPageCount) % pfPageCount);
+  const pfSetFilter = (f: PfFilter) => { setPfFilter(f); setPfPage(0); };
 
   // Continuous travel from wherever the bot currently is → the target (a room,
   // or null = back to the hub/tour). Always animates from A to B.
@@ -278,7 +284,7 @@ export default function RobotHeroPreview({ initialRoom }: { initialRoom?: Overla
         <div className="sticky top-0 h-screen overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(120%_120%_at_50%_10%,#0b2036_0%,#060b16_55%,#03060d_100%)]" />
           <div className="absolute inset-0">
-            <RobotScene progress={progress} pieces={pieces} activeIndex={pfIndex} fromRoom={fromRoom} toRoom={toRoom} blend={blend} />
+            <RobotScene progress={progress} pieces={pfVisible} fromRoom={fromRoom} toRoom={toRoom} blend={blend} />
           </div>
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-950/25 to-transparent" />
 
@@ -354,7 +360,7 @@ export default function RobotHeroPreview({ initialRoom }: { initialRoom?: Overla
           {/* ROOM OVERLAYS */}
           <div ref={ov.web} className={roomWrap} style={{ opacity: 0, pointerEvents: "none" }}>{serviceInner("web")}</div>
           <div ref={ov.ai} className={roomWrap} style={{ opacity: 0, pointerEvents: "none" }}>{serviceInner("ai")}</div>
-          <div ref={ov.portfolio} className={roomWrap} style={{ opacity: 0, pointerEvents: "none" }}><PortfolioRoomOverlay onBack={closeRoom} es={es} pieces={pieces} index={pfIndex} onPrev={pfPrev} onNext={pfNext} /></div>
+          <div ref={ov.portfolio} className={roomWrap} style={{ opacity: 0, pointerEvents: "none" }}><PortfolioRoomOverlay onBack={closeRoom} es={es} filter={pfFilter} onFilter={pfSetFilter} page={pfPageSafe} pageCount={pfPageCount} onPrev={pfPrev} onNext={pfNext} /></div>
           <div ref={ov.impact} className={roomWrap} style={{ opacity: 0, pointerEvents: "none" }}><ImpactRoomOverlay onBack={closeRoom} es={es} /></div>
           <div ref={ov.contact} className={roomWrap} style={{ opacity: 0, pointerEvents: "none" }}><ContactRoomOverlay onBack={closeRoom} es={es} /></div>
 
