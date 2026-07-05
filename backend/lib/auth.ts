@@ -116,7 +116,6 @@ export async function getCurrentUser(token: string | null) {
     profilePicture: (dbUser as any).profilePicture || null,
     isAdmin: dbUser.isAdmin,
     marketingOptIn: dbUser.marketingOptIn,
-    walletBalance: dbUser.walletBalance,
     createdAt: dbUser.createdAt,
     tokenVersion: dbUser.tokenVersion,
   }
