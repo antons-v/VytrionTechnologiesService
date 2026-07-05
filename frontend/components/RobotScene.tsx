@@ -75,7 +75,7 @@ export const FLOOR2_Y = -6.0; // altura de la "planta inferior" (Impact + Contac
 export type RoomKey = "services" | "portfolio" | "impact" | "contact";
 const ROOMS: Record<RoomKey, { rx: number; ry: number; cam: THREE.Vector3; tgt: THREE.Vector3; turn: boolean; dir: number }> = {
   services: { rx: 8.5, ry: 0, cam: V(7.8, 0.9, 6.2), tgt: V(7.15, 0.5, 0.2), turn: true, dir: 1 }, // sala a la derecha
-  portfolio: { rx: -8.5, ry: 0, cam: V(-8.5, 2.6, 9.2), tgt: V(-8.5, 2.5, -3.0), turn: true, dir: -1 }, // detrás del robot, mirando la pantalla GIGANTE (encuadre amplio)
+  portfolio: { rx: -12, ry: 0, cam: V(-12, 2.6, 9.2), tgt: V(-12, 2.5, -3.0), turn: true, dir: -1 }, // sala aparte, lejos del salón; detrás del robot mirando la pantalla GIGANTE
   impact: { rx: -7, ry: FLOOR2_Y, cam: V(-7.7, 0.9 + FLOOR2_Y, 6.2), tgt: V(-8.35, 0.5 + FLOOR2_Y, 0.2), turn: false, dir: -1 }, // planta inferior izq.
   contact: { rx: 7, ry: FLOOR2_Y, cam: V(6.3, 0.9 + FLOOR2_Y, 6.2), tgt: V(5.65, 0.5 + FLOOR2_Y, 0.2), turn: false, dir: 1 }, // planta inferior dcha.
 };
@@ -422,30 +422,35 @@ function Gallery({ x, pieces }: { x: number; pieces: GalleryPiece[] }) {
   const WALL = "#23272f";
   return (
     <group position={[x, 0, 0]}>
-      {/* ---- Enclosure (habitación grande y cerrada) ---- */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.79, -0.4]} receiveShadow>
-        <planeGeometry args={[9.6, 7]} />
+      {/* ---- Enclosure (sala grande y CERRADA, ancha para llenar todo el
+          encuadre — la FOV horizontal es amplia) ---- */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.79, -0.6]} receiveShadow>
+        <planeGeometry args={[15.5, 8]} />
         <meshStandardMaterial color="#15171c" roughness={0.2} metalness={0.5} />
       </mesh>
       {/* pared del fondo (donde va la pantalla) */}
-      <mesh position={[0, 2.4, -3.22]} receiveShadow>
-        <planeGeometry args={[9.6, 8.4]} />
+      <mesh position={[0, 2.6, -3.22]} receiveShadow>
+        <planeGeometry args={[15.5, 9.4]} />
         <meshStandardMaterial color={WALL} roughness={0.95} />
       </mesh>
       {/* pared izquierda (completa) */}
-      <mesh position={[-4.75, 2.4, -0.7]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
-        <planeGeometry args={[5.5, 8.4]} />
+      <mesh position={[-7.5, 2.6, -0.7]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+        <planeGeometry args={[5.5, 9.4]} />
         <meshStandardMaterial color="#1b1e25" roughness={0.95} />
       </mesh>
-      {/* pared derecha (cubre hasta justo detrás del robot: tapa la vista al salón;
-          el robot viaja por delante (z>0.2) así que no la atraviesa) */}
-      <mesh position={[4.75, 2.4, -1.5]} rotation={[0, -Math.PI / 2, 0]} receiveShadow>
-        <planeGeometry args={[3.4, 8.4]} />
+      {/* pared derecha con PUERTA: dos tramos con hueco a la altura por donde pasa
+          el robot (z≈−0.3–1.55), para que cierre la vista sin que el robot la atraviese. */}
+      <mesh position={[7.5, 2.6, -1.85]} rotation={[0, -Math.PI / 2, 0]} receiveShadow>
+        <planeGeometry args={[3.1, 9.4]} />
+        <meshStandardMaterial color="#1b1e25" roughness={0.95} />
+      </mesh>
+      <mesh position={[7.5, 2.6, 2.25]} rotation={[0, -Math.PI / 2, 0]} receiveShadow>
+        <planeGeometry args={[1.4, 9.4]} />
         <meshStandardMaterial color="#1b1e25" roughness={0.95} />
       </mesh>
       {/* techo */}
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 5.1, -0.7]}>
-        <planeGeometry args={[9.6, 6]} />
+      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 5.3, -0.7]}>
+        <planeGeometry args={[15.5, 6.5]} />
         <meshStandardMaterial color="#101216" roughness={1} />
       </mesh>
 
