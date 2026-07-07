@@ -726,8 +726,13 @@ function Robot({ paused, progress, pointer, fromRoom, toRoom, blend }: { paused:
     // SE GIRA a mirarte al entrar en la sala. EXCEPCIÓN: en "portfolio" se queda de
     // espaldas, porque está mirando la pantalla gigante del carrusel.
     const facesCam = (r: RoomKey | null) => (r && r !== "portfolio" ? 1 : 0);
+    const isPort = (r: RoomKey | null) => (r === "portfolio" ? 1 : 0);
     const roomAmt = facesCam(fr) + (facesCam(to) - facesCam(fr)) * de;
-    const turnEff = Math.max(turn, roomAmt); // gana el que más lo gire hacia cámara
+    // Cuánto está en la sala portfolio (0 hub → 1 dentro). Ahí se queda de ESPALDAS
+    // mirando la pantalla, así que anulamos la contribución del scroll (turn): si
+    // no, al viajar desde una home con scroll el robot se giraba a cámara (al revés).
+    const portfolioAmt = isPort(fr) + (isPort(to) - isPort(fr)) * de;
+    const turnEff = Math.max(turn * (1 - portfolioAmt), roomAmt); // gana el que más lo gire hacia cámara
 
     if (bot.current) {
       // rotación Y: PI (de espaldas) → 0 (de frente), + el giro de guía de perfil.
