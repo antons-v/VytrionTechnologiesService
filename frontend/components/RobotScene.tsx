@@ -994,7 +994,7 @@ export default function RobotScene({ progress, pieces = [], fromRoom, toRoom, bl
         intensity={1.9}
         color="#fff1e0"
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[1024, 1024]}
         shadow-camera-near={1}
         shadow-camera-far={22}
         shadow-camera-left={-7}

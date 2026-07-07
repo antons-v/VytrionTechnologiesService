@@ -18,7 +18,14 @@ import { ContactRoomOverlay } from "@/components/ContactRoomOverlay";
 import { PortfolioRoomOverlay } from "@/components/PortfolioRoomOverlay";
 import { portfolioAPI, automationsAPI, type PortfolioItem, type AutomationItem } from "@/lib/api";
 
-const RobotScene = dynamic(() => import("@/components/RobotScene"), { ssr: false, loading: () => <div className="h-full w-full" /> });
+const RobotScene = dynamic(() => import("@/components/RobotScene"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-full w-full items-center justify-center">
+      <div className="h-11 w-11 animate-spin rounded-full border-2 border-white/10 border-t-[#2ED3FF]" />
+    </div>
+  ),
+});
 
 type OverlayKey = "web" | "ai" | "portfolio" | "impact" | "contact";
 const overlayRoom: Record<OverlayKey, RoomKey> = { web: "services", ai: "services", portfolio: "portfolio", impact: "impact", contact: "contact" };
