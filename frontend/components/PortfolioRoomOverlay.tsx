@@ -74,7 +74,6 @@ export function PortfolioRoomOverlay({
                   it.link ? "cursor-pointer hover:-translate-y-0.5 hover:border-[#2ED3FF]/50" : ""
                 }`}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={it.imageUrl} alt={it.title} className="aspect-[16/10] w-full object-cover" loading="lazy" />
                 <div className="flex flex-1 flex-col p-3">
                   <h3 className="mb-1 line-clamp-1 text-sm font-bold leading-tight text-white">{it.title}</h3>

@@ -7,10 +7,9 @@
 // deep-link straight into their room.
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, ArrowLeft, Globe, Bot, Mail, Gauge, ShoppingCart, Search, Rocket, Workflow, Plug, LineChart, TrendingUp, Briefcase, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowLeft, Globe, Bot, Mail, Gauge, ShoppingCart, Search, Rocket, Workflow, Plug, LineChart, TrendingUp, type LucideIcon } from "lucide-react";
 import { useTranslation } from "@/context/LanguageContext";
 import type { RoomKey, GalleryPiece } from "@/components/RobotScene";
 import { ImpactRoomOverlay } from "@/components/ImpactRoomOverlay";
@@ -111,8 +110,8 @@ export default function RobotHeroPreview({ initialRoom }: { initialRoom?: Overla
     contact: useRef<HTMLDivElement>(null),
   };
 
-  // Portfolio data: projects + automations. Feeds both the 3D gallery wall
-  // (as framed pieces) and the text panel overlay.
+  // Portfolio data: projects + automations, shown as cards on the giant screen
+  // in the portfolio room (via the overlay).
   const [projects, setProjects] = useState<PortfolioItem[]>([]);
   const [automations, setAutomations] = useState<AutomationItem[]>([]);
   useEffect(() => {
@@ -131,7 +130,7 @@ export default function RobotHeroPreview({ initialRoom }: { initialRoom?: Overla
     ],
     [projects, automations]
   );
-  // Sala portfolio: filtro por tipo + páginas de 5 (mostradas en U invertida).
+  // Sala portfolio: filtro por tipo + páginas de 3 tarjetas.
   type PfFilter = "all" | "project" | "automation";
   const [pfFilter, setPfFilter] = useState<PfFilter>("all");
   const [pfPage, setPfPage] = useState(0);

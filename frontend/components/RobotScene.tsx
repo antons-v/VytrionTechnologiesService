@@ -79,8 +79,6 @@ const ROOMS: Record<RoomKey, { rx: number; ry: number; cam: THREE.Vector3; tgt: 
   impact: { rx: -7, ry: FLOOR2_Y, cam: V(-7.7, 0.9 + FLOOR2_Y, 6.2), tgt: V(-8.35, 0.5 + FLOOR2_Y, 0.2), turn: false, dir: -1 }, // planta inferior izq.
   contact: { rx: 7, ry: FLOOR2_Y, cam: V(6.3, 0.9 + FLOOR2_Y, 6.2), tgt: V(5.65, 0.5 + FLOOR2_Y, 0.2), turn: false, dir: 1 }, // planta inferior dcha.
 };
-const ROOM2_X = ROOMS.services.rx; // lo usa el componente Workstation (mesa de monitores)
-
 // Datos del portafolio. La imagen se pinta en la pantalla gigante; el resto lo
 // usa el overlay del carrusel.
 export type GalleryPiece = { id: string; title: string; imageUrl: string; description: string; link?: string | null; kind: "project" | "automation" };
