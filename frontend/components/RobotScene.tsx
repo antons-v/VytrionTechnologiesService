@@ -344,48 +344,11 @@ function Workstation({ x }: { x: number }) {
   );
 }
 
-// Thumb: una miniatura enmarcada de un proyecto en la pantalla (textura de una
-// URL con CORS; si falla queda un panel de color). Un único material con color
-// explícito para que la imagen no se oscurezca al reutilizar React la instancia.
-function Thumb({ url, position, kind }: { url: string; position: [number, number, number]; kind: "project" | "automation" }) {
-  const [tex, setTex] = useState<THREE.Texture | null>(null);
-  useEffect(() => {
-    let alive = true;
-    const loader = new THREE.TextureLoader();
-    loader.setCrossOrigin("anonymous");
-    loader.load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; if (alive) setTex(t); }, undefined, () => {});
-    return () => { alive = false; };
-  }, [url]);
-  const w = 1.5;
-  const h = 1.0;
-  return (
-    <group position={position}>
-      <mesh castShadow>
-        <planeGeometry args={[w + 0.1, h + 0.1]} />
-        <meshStandardMaterial color="#04060b" metalness={0.4} roughness={0.5} />
-      </mesh>
-      <mesh position={[0, 0, 0.02]}>
-        <planeGeometry args={[w, h]} />
-        <meshBasicMaterial map={tex ?? null} color={tex ? "#ffffff" : kind === "automation" ? "#152238" : "#1a2130"} toneMapped={false} />
-      </mesh>
-      {kind === "automation" && !tex && (
-        <mesh position={[0, 0, 0.03]} rotation={[0, 0, -Math.PI / 2]}>
-          <circleGeometry args={[0.1, 3]} />
-          <meshBasicMaterial color={CYAN} toneMapped={false} />
-        </mesh>
-      )}
-    </group>
-  );
-}
-
-// ScreenArch: la PANTALLA GIGANTE. Un backdrop oscuro con hasta 5 proyectos
-// dispuestos en U invertida (arco). Las piezas que recibe son la "página" actual.
-function ScreenArch({ pieces }: { pieces: GalleryPiece[] }) {
-  const list = pieces.slice(0, 5);
-  const N = list.length;
+// Screen: la PANTALLA GIGANTE (backdrop oscuro con bisel y barra de neón). El
+// CONTENIDO (las tarjetas de proyecto) se superpone en HTML desde el overlay,
+// encajado en esta área. El robot la mira de espaldas.
+function Screen() {
   const cy = 2.45;
-  const Rx = 3.95;
-  const Ry = 1.4;
   return (
     <group>
       {/* bisel */}
@@ -396,29 +359,21 @@ function ScreenArch({ pieces }: { pieces: GalleryPiece[] }) {
       {/* pantalla-backdrop */}
       <mesh position={[0, cy, -3.12]}>
         <planeGeometry args={[8.8, 4.9]} />
-        <meshStandardMaterial color="#0a0e18" roughness={0.6} metalness={0.3} emissive="#0a1630" emissiveIntensity={0.5} />
+        <meshStandardMaterial color="#070b14" roughness={0.6} metalness={0.3} emissive="#0a1424" emissiveIntensity={0.4} />
       </mesh>
       {/* barra de neón inferior */}
       <mesh position={[0, cy - 2.5, -3.05]}>
         <boxGeometry args={[8.8, 0.05, 0.04]} />
         <meshStandardMaterial color={CYAN} emissive={CYAN} emissiveIntensity={2.2} toneMapped={false} />
       </mesh>
-      {/* proyectos en U invertida */}
-      {list.map((p, i) => {
-        const frac = N > 1 ? i / (N - 1) : 0.5;
-        const ang = Math.PI * (1 - frac); // 180°→0° pasando por arriba
-        const x = Math.cos(ang) * Rx;
-        const y = cy + Math.sin(ang) * Ry;
-        return <Thumb key={p.id} url={p.imageUrl} kind={p.kind} position={[x, y, -3.0]} />;
-      })}
-      <pointLight position={[0, cy, 1.8]} intensity={7} distance={8} color="#bfe0ff" />
+      <pointLight position={[0, cy, 1.8]} intensity={5} distance={8} color="#bfe0ff" />
     </group>
   );
 }
 
 // Gallery: la SALA del portafolio (museo oscuro, cerrada) con la PANTALLA GIGANTE.
 // El robot se pone de espaldas mirándola.
-function Gallery({ x, pieces }: { x: number; pieces: GalleryPiece[] }) {
+function Gallery({ x }: { x: number }) {
   const WALL = "#23272f";
   return (
     <group position={[x, 0, 0]}>
@@ -455,7 +410,7 @@ function Gallery({ x, pieces }: { x: number; pieces: GalleryPiece[] }) {
       </mesh>
 
       {/* ---- Pantalla gigante ---- */}
-      <ScreenArch pieces={pieces} />
+      <Screen />
 
       {/* iluminación fría de museo */}
       <spotLight position={[0, 4.6, 1.5]} angle={0.9} penumbra={0.6} intensity={26} distance={12} color="#eaf4ff" />
@@ -465,7 +420,7 @@ function Gallery({ x, pieces }: { x: number; pieces: GalleryPiece[] }) {
 
 // Room: TODA la decoración fija (suelos, paredes, muebles, las 4 salas).
 // <group> agrupa meshes: mover/rotar el group mueve todo lo de dentro a la vez.
-function Room({ pieces }: { pieces: GalleryPiece[] }) {
+function Room() {
   const floorTex = useFloorTexture();
   return (
     <group>
@@ -594,7 +549,7 @@ function Room({ pieces }: { pieces: GalleryPiece[] }) {
       <Workstation x={ROOMS.services.rx} />
 
       {/* Portfolio: gallery room with a giant carousel screen (left, same floor) */}
-      <Gallery x={ROOMS.portfolio.rx} pieces={pieces} />
+      <Gallery x={ROOMS.portfolio.rx} />
 
       {/* ===== Lower floor (Impact + Contact) ===== */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.8 + FLOOR2_Y, 0]} receiveShadow>
@@ -933,7 +888,7 @@ function RenderTicker({ active }: { active: boolean }) {
 }
 
 // --------------------------------------------------------------------- Scene
-export default function RobotScene({ progress, pieces = [], fromRoom, toRoom, blend }: { progress?: RefObject<number>; pieces?: GalleryPiece[] } & Travel) {
+export default function RobotScene({ progress, fromRoom, toRoom, blend }: { progress?: RefObject<number> } & Travel) {
   const reduced = usePrefersReducedMotion();
   // Puntero normalizado (−1..1, y hacia arriba) leído a nivel de window, para que
   // el robot siga el ratón aunque los overlays de las secciones tapen el canvas.
@@ -1013,7 +968,7 @@ export default function RobotScene({ progress, pieces = [], fromRoom, toRoom, bl
         <Lightformer intensity={0.8} color="#ffffff" position={[0, 5, -3]} scale={[8, 3, 1]} />
       </Environment>
 
-      <Room pieces={pieces} />
+      <Room />
       <Robot paused={reduced} progress={progress} pointer={pointer} fromRoom={fromRoom} toRoom={toRoom} blend={blend} />
     </Canvas>
     </div>
