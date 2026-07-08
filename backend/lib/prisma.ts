@@ -19,9 +19,15 @@ function isConnectionError(error: any): boolean {
 }
 
 function buildPrismaClient() {
+  const url = process.env.DATABASE_URL
   const client = new PrismaClient({
     log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
-    datasources: { db: { url: process.env.DATABASE_URL } },
+    // Only override the datasource when the URL is present. During `next build`
+    // (collect page data) the env can be absent, and passing `undefined` here
+    // throws PrismaClientConstructorValidationError. Without the override Prisma
+    // falls back to the schema's env("DATABASE_URL") — the URL is only needed at
+    // runtime for actual queries, not to construct the client at build time.
+    ...(url ? { datasources: { db: { url } } } : {}),
   })
 
   // Per-query reconnect: catches stale connections after Neon hibernation
